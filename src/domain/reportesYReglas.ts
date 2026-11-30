@@ -1,120 +1,133 @@
-import { Envio, EstadoEnvio, RegistroHistorial } from '../types/envios';
+﻿import {
+  Envio,
+  EstadoEnvio,
+  RastreoPublicoResumen,
+  ResumenReporteEnvios,
+  TipoServicio,
+} from '../types/envios';
+import { esEstadoFinal } from './estadosEnvio';
 
-const SECUENCIA_PRINCIPAL: ReadonlyArray<EstadoEnvio> = [
-  'Registrado',
-  'En almacén',
-  'En tránsito',
-  'En reparto',
-  'Entregado',
-];
+const PLAZO_DIAS_POR_SERVICIO: Record<TipoServicio, number> = {
+  expres: 2,
+  estandar: 5,
+};
 
-const ESTADOS_FINALES: ReadonlySet<EstadoEnvio> = new Set([
-  'Entregado',
-  'Devuelto',
-  'Cancelado',
-]);
+const MS_POR_HORA = 1000 * 60 * 60;
+const MS_POR_DIA = MS_POR_HORA * 24;
 
-export function esEstadoFinal(estado: EstadoEnvio): boolean {
-  return ESTADOS_FINALES.has(estado);
+export function obtenerPlazoDiasServicio(servicio: TipoServicio): number {
+  return PLAZO_DIAS_POR_SERVICIO[servicio];
 }
 
-export function puedeCancelarEnvio(estadoActual: EstadoEnvio): boolean {
-  return estadoActual === 'Registrado' || estadoActual === 'En almacén';
-}
-
-export function cancelarEnvio(
+export function estaEnvioRetrasado(
   envio: Envio,
-  fechaHoraIso: string,
-  nota?: string
-): Envio {
-  if (esEstadoFinal(envio.estadoActual)) {
-    throw new Error('No se puede modificar un envío en estado final.');
+  fechaReferenciaIso: string
+): boolean {
+  if (envio.estadoActual === 'Entregado' || esEstadoFinal(envio.estadoActual)) {
+    return false;
   }
-  if (!puedeCancelarEnvio(envio.estadoActual)) {
-    throw new Error(
-      'Solo se puede cancelar un envío antes de que pase a En tránsito.'
-    );
+  const inicioMs = Date.parse(envio.creadoEnIso);
+  const actualMs = Date.parse(fechaReferenciaIso);
+  if (Number.isNaN(inicioMs) || Number.isNaN(actualMs)) {
+    return false;
+  }
+  const diasTranscurridos = (actualMs - inicioMs) / MS_POR_DIA;
+  return diasTranscurridos > obtenerPlazoDiasServicio(envio.servicio);
+}
+
+export function enmascararNombrePublico(nombreCompleto: string): string {
+  const partes = nombreCompleto.trim().split(/\s+/).filter(Boolean);
+  if (partes.length === 0) {
+    return 'Cliente';
+  }
+  const inicial = partes[0].slice(0, 1).toUpperCase();
+  return `${inicial}***`;
+}
+
+export function construirRastreoPublico(
+  envio: Envio,
+  fechaReferenciaIso: string
+): RastreoPublicoResumen {
+  return {
+    codigoRastreo: envio.codigoRastreo,
+    oficinaOrigen: envio.oficinaOrigen,
+    zonaDestino: envio.zonaDestino,
+    servicio: envio.servicio,
+    estadoActual: envio.estadoActual,
+    estaRetrasado: estaEnvioRetrasado(envio, fechaReferenciaIso),
+    remitentePublico: enmascararNombrePublico(envio.remitente),
+    destinatarioPublico: enmascararNombrePublico(envio.destinatario),
+    historial: envio.historial,
+  };
+}
+
+export function generarReporteEnvios(
+  envios: ReadonlyArray<Envio>,
+  fechaInicioIso: string,
+  fechaFinIso: string,
+  fechaReferenciaIso: string
+): ResumenReporteEnvios {
+  const inicioMs = Date.parse(fechaInicioIso);
+  const finMs = Date.parse(fechaFinIso);
+
+  const filtrados = envios.filter((envio) => {
+    const creadoMs = Date.parse(envio.creadoEnIso);
+    if (Number.isNaN(creadoMs)) {
+      return false;
+    }
+    const despuesDeInicio = Number.isNaN(inicioMs) || creadoMs >= inicioMs;
+    const antesDeFin = Number.isNaN(finMs) || creadoMs <= finMs;
+    return despuesDeInicio && antesDeFin;
+  });
+
+  const porEstado: Record<EstadoEnvio, number> = {
+    Registrado: 0,
+    'En almacén': 0,
+    'En tránsito': 0,
+    'En reparto': 0,
+    Entregado: 0,
+    Devuelto: 0,
+    Cancelado: 0,
+  };
+
+  let ingresosPeriodo = 0;
+  let sumaHorasEntrega = 0;
+  let cantidadEntregadosConTiempo = 0;
+  let enviosRetrasados = 0;
+
+  for (const envio of filtrados) {
+    porEstado[envio.estadoActual] += 1;
+
+    if (envio.estadoActual !== 'Cancelado') {
+      ingresosPeriodo =
+        Math.round((ingresosPeriodo + envio.totalTarifa + Number.EPSILON) * 100) /
+        100;
+    }
+
+    if (envio.estadoActual === 'Entregado' && envio.entregadoEnIso) {
+      const creadoMs = Date.parse(envio.creadoEnIso);
+      const entregadoMs = Date.parse(envio.entregadoEnIso);
+      if (!Number.isNaN(creadoMs) && !Number.isNaN(entregadoMs) && entregadoMs >= creadoMs) {
+        sumaHorasEntrega += (entregadoMs - creadoMs) / MS_POR_HORA;
+        cantidadEntregadosConTiempo += 1;
+      }
+    }
+
+    if (estaEnvioRetrasado(envio, fechaReferenciaIso)) {
+      enviosRetrasados += 1;
+    }
   }
 
-  const nuevoRegistro: RegistroHistorial = {
-    estado: 'Cancelado',
-    fechaHoraIso,
-    nota,
-  };
+  const tiempoPromedioEntregaHoras =
+    cantidadEntregadosConTiempo > 0
+      ? Math.round((sumaHorasEntrega / cantidadEntregadosConTiempo) * 100) / 100
+      : null;
 
   return {
-    ...envio,
-    estadoActual: 'Cancelado',
-    historial: [...envio.historial, nuevoRegistro],
-  };
-}
-
-export function registrarIntentoFallido(
-  envio: Envio,
-  fechaHoraIso: string,
-  nota?: string
-): Envio {
-  if (envio.estadoActual !== 'En reparto') {
-    throw new Error(
-      'Solo se puede registrar un intento fallido cuando el envío está En reparto.'
-    );
-  }
-
-  const nuevosIntentos = envio.intentosFallidos + 1;
-  const pasaADevuelto = nuevosIntentos >= 3;
-  const estadoResultante: EstadoEnvio = pasaADevuelto
-    ? 'Devuelto'
-    : 'En reparto';
-
-  const nuevoRegistro: RegistroHistorial = {
-    estado: estadoResultante,
-    fechaHoraIso,
-    nota,
-    esIntentoFallido: true,
-  };
-
-  return {
-    ...envio,
-    estadoActual: estadoResultante,
-    intentosFallidos: nuevosIntentos,
-    historial: [...envio.historial, nuevoRegistro],
-  };
-}
-
-export function avanzarEstadoEnvio(
-  envio: Envio,
-  siguienteEstado: EstadoEnvio,
-  fechaHoraIso: string,
-  nota?: string
-): Envio {
-  if (esEstadoFinal(envio.estadoActual)) {
-    throw new Error('El envío ya está en un estado final y no admite cambios.');
-  }
-
-  if (siguienteEstado === 'Cancelado') {
-    return cancelarEnvio(envio, fechaHoraIso, nota);
-  }
-
-  const indiceActual = SECUENCIA_PRINCIPAL.indexOf(envio.estadoActual);
-  const indiceSiguiente = SECUENCIA_PRINCIPAL.indexOf(siguienteEstado);
-
-  if (indiceActual === -1 || indiceSiguiente !== indiceActual + 1) {
-    throw new Error(
-      `Transición inválida de "${envio.estadoActual}" a "${siguienteEstado}".`
-    );
-  }
-
-  const nuevoRegistro: RegistroHistorial = {
-    estado: siguienteEstado,
-    fechaHoraIso,
-    nota,
-  };
-
-  return {
-    ...envio,
-    estadoActual: siguienteEstado,
-    entregadoEnIso:
-      siguienteEstado === 'Entregado' ? fechaHoraIso : envio.entregadoEnIso,
-    historial: [...envio.historial, nuevoRegistro],
+    totalEnvios: filtrados.length,
+    porEstado,
+    ingresosPeriodo,
+    tiempoPromedioEntregaHoras,
+    enviosRetrasados,
   };
 }
