@@ -8,7 +8,7 @@ Aplicación web desarrollada con **HTML semántico**, **CSS propio** y **TypeScr
    ```bash
    npm install
    ```
-2. Iniciar el servidor de desarrollo (configurado en `http://localhost:5175` mediante `vite.config.ts`):
+2. Iniciar el servidor de desarrollo (configurado en `http://localhost:5675` mediante `vite.config.ts`):
    ```bash
    npm run dev
    ```
@@ -52,7 +52,7 @@ flowchart TD
 * `src/styles/main.css`: Estilos nativos propios.
 * `src/tests/reglasNegocio.test.ts`: Suite de 13 pruebas unitarias en Vitest.
 * `src/main.ts`: Inicialización y navegación entre vistas.
-* `vite.config.ts`: Configuración de puerto local personalizado (`5175` en desarrollo y `4175` en preview).
+* `vite.config.ts`: Configuración de puerto local personalizado (`5675` en desarrollo y `4175` en preview).
 
 ## Modelo de datos
 
