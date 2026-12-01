@@ -45,14 +45,19 @@ flowchart TD
 * `src/domain/`: Reglas de negocio puras (sin acceso a `document` ni a `localStorage`):
   * `cotizador.ts`: Peso volumétrico (`L × A × H ÷ 5000`), peso cobrado, tarifa base + costo por kilo, recargo exprés (`40 %`) y seguro opcional (`2 %`).
   * `rastreoCodigo.ts`: Generación y validación de códigos de rastreo (`PRE-XXXXXXXX-D`) con dígito verificador.
+  * `qrCodigo.ts`: Generador puro de códigos QR (ISO/IEC 18004 Versión 2-L, `25×25`) en matriz booleana y SVG vectorial sin dependencias externas.
   * `estadosEnvio.ts`: Transiciones secuenciales, cancelación condicionada, 3 intentos fallidos hacia `Devuelto` e inmutabilidad de estados finales.
   * `reportesYReglas.ts`: Detección de retrasos, enmascaramiento de nombres en rastreo público, filtrado de envíos del operador y reporte por período.
 * `src/store/enviosStore.ts`: Único punto de acceso a `localStorage` (envíos, zonas tarifarias configurables y datos semilla).
 * `src/ui/vistas.ts`: Renderizado de las tres vistas mínimas (*Nuevo envío y cotizador*, *Panel del operador y reporte* y *Rastreo público*).
 * `src/styles/main.css`: Estilos nativos propios.
-* `src/tests/reglasNegocio.test.ts`: Suite de 13 pruebas unitarias en Vitest.
+* `src/tests/reglasNegocio.test.ts`: Suite de 15 pruebas unitarias en Vitest.
 * `src/main.ts`: Inicialización y navegación entre vistas.
 * `vite.config.ts`: Configuración de puerto local personalizado (`5675` en desarrollo y `4175` en preview).
+
+## Reto opcional implementado
+
+* **Comprobante de envío imprimible con código QR:** Al registrar un envío o desde el botón *Comprobante QR* en el Panel del operador, se genera una guía imprimible con el QR del código de rastreo y estilos `@media print` que aíslan el comprobante al imprimir.
 
 ## Modelo de datos
 

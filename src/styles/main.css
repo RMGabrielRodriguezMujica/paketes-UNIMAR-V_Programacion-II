@@ -5,6 +5,8 @@
   --coral-oscuro: #c2410c;
   --peligro: #b91c1c;
   --peligro-oscuro: #991b1b;
+  --neutro: #334155;
+  --neutro-oscuro: #1e293b;
   --arena: #fdfbf7;
   --arena-borde: #e5dec9;
   --tarjeta: #ffffff;
@@ -209,6 +211,14 @@ button:focus-visible {
   background: var(--peligro-oscuro);
 }
 
+.btn-neutro {
+  background: var(--neutro);
+}
+
+.btn-neutro:hover {
+  background: var(--neutro-oscuro);
+}
+
 .btn-sm {
   padding: 0.35rem 0.65rem;
   font-size: 0.8rem;
@@ -251,6 +261,36 @@ button:focus-visible {
   border-bottom: none;
   padding-top: 0.35rem;
   font-size: 1rem;
+}
+
+.tarjeta-comprobante {
+  border: 2px dashed var(--caribe-oscuro);
+}
+
+.comprobante-cuerpo {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 1.5rem;
+  align-items: center;
+  margin-top: 0.75rem;
+}
+
+.comprobante-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--arena-borde);
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.comprobante-codigo {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
 }
 
 .timeline-titulo {
@@ -359,4 +399,28 @@ td {
 .badge.retrasado {
   background: var(--error-bg);
   color: var(--error-txt);
+}
+
+@media print {
+  body {
+    background: #ffffff;
+  }
+
+  .topbar,
+  .no-imprimir,
+  #app > .tarjeta:not(.tarjeta-comprobante) {
+    display: none !important;
+  }
+
+  .contenedor {
+    margin: 0;
+    padding: 0;
+    max-width: 100%;
+  }
+
+  #app > .tarjeta-comprobante {
+    border: 1px solid #000000;
+    box-shadow: none;
+    margin: 0;
+  }
 }

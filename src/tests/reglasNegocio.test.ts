@@ -19,6 +19,7 @@ import {
   generarCodigoRastreo,
   validarCodigoRastreo,
 } from '../domain/rastreoCodigo';
+import { generarMatrizQr, generarQrSvg } from '../domain/qrCodigo';
 import { Envio, ZonaTarifaria } from '../types/envios';
 
 const ZONA_ORIENTE: ZonaTarifaria = {
@@ -250,5 +251,35 @@ describe('Reglas del negocio - Envíos Oriente', () => {
     expect(validarCodigoRastreo('JUA-82736451-2')).toBe(true);
     expect(validarCodigoRastreo('POR-2493174')).toBe(false);
     expect(validarCodigoRastreo('POR')).toBe(false);
+  });
+
+  it('14. Genera matriz QR Versión 2 (25x25) válida con patrones de búsqueda y módulo fijo', () => {
+    const matriz = generarMatrizQr('POR-24931749-9');
+    expect(matriz).toHaveLength(25);
+    expect(matriz[0]).toHaveLength(25);
+
+    // Esquinas del finder pattern superior izquierdo (0..6, 0..6) y centro (3,3)
+    expect(matriz[0][0]).toBe(true);
+    expect(matriz[0][6]).toBe(true);
+    expect(matriz[6][0]).toBe(true);
+    expect(matriz[1][1]).toBe(false);
+    expect(matriz[3][3]).toBe(true);
+
+    // Finder superior derecho (0,18) e inferior izquierdo (18,0)
+    expect(matriz[0][18]).toBe(true);
+    expect(matriz[18][0]).toBe(true);
+
+    // Módulo oscuro fijo (17, 8)
+    expect(matriz[17][8]).toBe(true);
+  });
+
+  it('15. Genera SVG nítido para el comprobante y valida límites del QR', () => {
+    const svg = generarQrSvg('POR-24931749-9', 148);
+    expect(svg).toContain('<svg');
+    expect(svg).toContain('viewBox="0 0 33 33"');
+    expect(svg).toContain('<rect');
+
+    expect(() => generarMatrizQr('')).toThrow();
+    expect(() => generarMatrizQr('A'.repeat(33))).toThrow();
   });
 });

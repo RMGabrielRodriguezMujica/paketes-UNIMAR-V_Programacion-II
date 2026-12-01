@@ -1,4 +1,5 @@
-﻿import {
+﻿import { generarQrSvg } from '../domain/qrCodigo';
+import {
   construirRastreoPublico,
   estaEnvioRetrasado,
   filtrarEnviosOperador,
@@ -102,6 +103,77 @@ function renderDesgloseHtml(desglose: DesgloseTarifa, titulo: string): string {
   `;
 }
 
+function renderComprobanteContenido(
+  envio: Envio,
+  desglose?: DesgloseTarifa,
+  permitirCerrar = false
+): string {
+  const qrSvg = generarQrSvg(envio.codigoRastreo, 148);
+  const detalleTarifaHtml = desglose
+    ? `
+      <li><span>Peso cobrado:</span> <strong>${desglose.pesoCobradoKg.toFixed(2)} kg</strong></li>
+      <li><span>Tarifa base + peso:</span> <strong>$${desglose.subtotalBase.toFixed(2)}</strong></li>
+      <li><span>Recargo exprés:</span> <strong>$${desglose.recargoExpres.toFixed(2)}</strong></li>
+      <li><span>Seguro (2 %):</span> <strong>$${desglose.costoSeguro.toFixed(2)}</strong></li>
+    `
+    : `
+      <li><span>Valor declarado:</span> <strong>$${envio.valorDeclarado.toFixed(2)}</strong></li>
+      <li><span>Seguro opcional:</span> <strong>${envio.incluirSeguro ? 'Incluido (2 %)' : 'No'}</strong></li>
+    `;
+
+  return `
+    <div class="cabecera-seccion">
+      <div>
+        <h2>Comprobante de Envío</h2>
+        <p class="subtexto">Envíos Oriente · Presenta o escanea este código QR para rastrear el paquete.</p>
+      </div>
+      <div class="acciones acciones-alineadas no-imprimir">
+        <button type="button" class="btn btn-sm" data-comprobante-accion="imprimir">Imprimir comprobante</button>
+        ${
+          permitirCerrar
+            ? '<button type="button" class="btn btn-secundario btn-sm" data-comprobante-accion="cerrar">Cerrar</button>'
+            : ''
+        }
+      </div>
+    </div>
+
+    <div class="comprobante-cuerpo">
+      <div class="comprobante-qr">
+        ${qrSvg}
+        <p class="comprobante-codigo">${escaparHtml(envio.codigoRastreo)}</p>
+      </div>
+      <div class="comprobante-datos">
+        <ul class="desglose-lista">
+          <li><span>Fecha de registro:</span> <strong>${escaparHtml(new Date(envio.creadoEnIso).toLocaleString())}</strong></li>
+          <li><span>Oficina de origen:</span> <strong>${escaparHtml(envio.oficinaOrigen)}</strong></li>
+          <li><span>Zona de destino:</span> <strong>${escaparHtml(envio.zonaDestino)}</strong></li>
+          <li><span>Servicio:</span> <strong>${envio.servicio === 'expres' ? 'Exprés (hasta 2 días)' : 'Estándar (hasta 5 días)'}</strong></li>
+          <li><span>Remitente:</span> <strong>${escaparHtml(envio.remitente)}</strong></li>
+          <li><span>Destinatario:</span> <strong>${escaparHtml(envio.destinatario)}</strong></li>
+          <li><span>Estado actual:</span> <strong>${escaparHtml(envio.estadoActual)}</strong></li>
+          ${detalleTarifaHtml}
+          <li class="desglose-total"><span>Total cobrado:</span> <strong>$${envio.totalTarifa.toFixed(2)}</strong></li>
+        </ul>
+      </div>
+    </div>
+  `;
+}
+
+function enlazarBotonesComprobante(seccion: HTMLElement): void {
+  seccion
+    .querySelector('[data-comprobante-accion="imprimir"]')
+    ?.addEventListener('click', () => {
+      window.print();
+    });
+
+  seccion
+    .querySelector('[data-comprobante-accion="cerrar"]')
+    ?.addEventListener('click', () => {
+      seccion.hidden = true;
+      seccion.innerHTML = '';
+    });
+}
+
 export function renderizarVista(
   contenedor: HTMLElement,
   vista: NombreVista,
@@ -132,7 +204,7 @@ function renderCotizarYEnviar(contenedor: HTMLElement, store: EnviosStore): void
   contenedor.innerHTML = `
     <section class="tarjeta">
       <h2>Cotizar y Registrar Envío</h2>
-      <p class="subtexto">Calcula el peso cobrado, muestra el desglose completo antes de confirmar y genera un código único con dígito verificador.</p>
+      <p class="subtexto">Calcula el peso cobrado, muestra el desglose completo antes de confirmar y genera un código único con dígito verificador y QR imprimible.</p>
       <form id="form-envio">
         <div class="grid-form">
           <label>Remitente
@@ -179,11 +251,14 @@ function renderCotizarYEnviar(contenedor: HTMLElement, store: EnviosStore): void
       </form>
       <div id="mensaje-cotizador" aria-live="polite"></div>
     </section>
+
+    <section id="comprobante-cotizador" class="tarjeta tarjeta-comprobante" hidden></section>
   `;
 
   const form = contenedor.querySelector<HTMLFormElement>('#form-envio');
   const btnCotizar = contenedor.querySelector<HTMLButtonElement>('#btn-cotizar');
   const msgCotizador = contenedor.querySelector<HTMLDivElement>('#mensaje-cotizador');
+  const secComprobante = contenedor.querySelector<HTMLElement>('#comprobante-cotizador');
   const zonaDefaultId = zonas[0]?.id ?? '';
 
   btnCotizar?.addEventListener('click', () => {
@@ -202,7 +277,7 @@ function renderCotizarYEnviar(contenedor: HTMLElement, store: EnviosStore): void
 
   form?.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (!msgCotizador) return;
+    if (!msgCotizador || !secComprobante) return;
     try {
       const datos = leerFormularioEnvio(form, zonaDefaultId);
       const { desglose } = store.cotizar(datos);
@@ -214,6 +289,9 @@ function renderCotizarYEnviar(contenedor: HTMLElement, store: EnviosStore): void
         </div>
         ${renderDesgloseHtml(desglose, 'Desglose cobrado al confirmar')}
       `;
+      secComprobante.innerHTML = renderComprobanteContenido(creado, desglose, false);
+      secComprobante.hidden = false;
+      enlazarBotonesComprobante(secComprobante);
       form.reset();
     } catch (err) {
       msgCotizador.innerHTML = `<div class="alerta error">${escaparHtml((err as Error).message)}</div>`;
@@ -256,36 +334,37 @@ function renderFilaEnvioOperador(envio: Envio, ahoraIso: string): string {
         </span>
       </td>
       <td>
-        ${
-          siguienteEstado || puedeCancelar || envio.estadoActual === 'En reparto'
-            ? `<div class="acciones-operador">
-                <input
+        <div class="acciones-operador">
+          ${
+            siguienteEstado || puedeCancelar || envio.estadoActual === 'En reparto'
+              ? `<input
                   type="text"
                   class="input-nota"
                   data-nota-id="${escaparHtml(envio.id)}"
                   placeholder="Nota opcional para el historial..."
                   aria-label="Nota opcional para ${escaparHtml(envio.codigoRastreo)}"
-                />
-                <div class="botones-fila">
-                  ${
-                    siguienteEstado
-                      ? `<button type="button" class="btn btn-sm" data-accion="avanzar" data-id="${escaparHtml(envio.id)}" data-estado="${escaparHtml(siguienteEstado)}">Pasar a ${escaparHtml(siguienteEstado)}</button>`
-                      : ''
-                  }
-                  ${
-                    envio.estadoActual === 'En reparto'
-                      ? `<button type="button" class="btn btn-secundario btn-sm" data-accion="fallido" data-id="${escaparHtml(envio.id)}">Intento fallido (${envio.intentosFallidos}/3)</button>`
-                      : ''
-                  }
-                  ${
-                    puedeCancelar
-                      ? `<button type="button" class="btn btn-peligro btn-sm" data-accion="cancelar" data-id="${escaparHtml(envio.id)}">Cancelar</button>`
-                      : ''
-                  }
-                </div>
-              </div>`
-            : '<small class="estado-final-txt">Estado final (sin cambios)</small>'
-        }
+                />`
+              : '<small class="estado-final-txt">Estado final (sin cambios)</small>'
+          }
+          <div class="botones-fila">
+            ${
+              siguienteEstado
+                ? `<button type="button" class="btn btn-sm" data-accion="avanzar" data-id="${escaparHtml(envio.id)}" data-estado="${escaparHtml(siguienteEstado)}">Pasar a ${escaparHtml(siguienteEstado)}</button>`
+                : ''
+            }
+            ${
+              envio.estadoActual === 'En reparto'
+                ? `<button type="button" class="btn btn-secundario btn-sm" data-accion="fallido" data-id="${escaparHtml(envio.id)}">Intento fallido (${envio.intentosFallidos}/3)</button>`
+                : ''
+            }
+            ${
+              puedeCancelar
+                ? `<button type="button" class="btn btn-peligro btn-sm" data-accion="cancelar" data-id="${escaparHtml(envio.id)}">Cancelar</button>`
+                : ''
+            }
+            <button type="button" class="btn btn-neutro btn-sm" data-accion="comprobante" data-id="${escaparHtml(envio.id)}">Comprobante QR</button>
+          </div>
+        </div>
       </td>
     </tr>
   `;
@@ -346,11 +425,13 @@ function renderPanelOperador(contenedor: HTMLElement, store: EnviosStore): void 
     .join('');
 
   contenedor.innerHTML = `
+    <section id="comprobante-operador" class="tarjeta tarjeta-comprobante" hidden></section>
+
     <section class="tarjeta">
       <div class="cabecera-seccion">
         <div>
           <h2>Panel del Operador</h2>
-          <p class="subtexto">Busca envíos, filtra por estado, oficina o fecha y actualiza el historial con nota opcional.</p>
+          <p class="subtexto">Busca envíos, filtra por estado, oficina o fecha, actualiza el historial con nota opcional o imprime el comprobante QR.</p>
         </div>
         <button type="button" id="btn-reset-demo" class="btn btn-secundario btn-sm">Restablecer datos demo</button>
       </div>
@@ -482,6 +563,7 @@ function renderPanelOperador(contenedor: HTMLElement, store: EnviosStore): void 
 function enlazarEventosOperador(contenedor: HTMLElement, store: EnviosStore): void {
   const msgOperador = contenedor.querySelector<HTMLDivElement>('#mensaje-operador');
   const msgZonas = contenedor.querySelector<HTMLDivElement>('#mensaje-zonas');
+  const secComprobante = contenedor.querySelector<HTMLElement>('#comprobante-operador');
 
   const formFiltros = contenedor.querySelector<HTMLFormElement>('#form-filtros-operador');
   formFiltros?.addEventListener('submit', (e) => {
@@ -534,6 +616,17 @@ function enlazarEventosOperador(contenedor: HTMLElement, store: EnviosStore): vo
       const id = btn.dataset.id;
       const accion = btn.dataset.accion;
       if (!id || !accion) return;
+
+      if (accion === 'comprobante') {
+        const envio = store.listar().find((item) => item.id === id);
+        if (envio && secComprobante) {
+          secComprobante.innerHTML = renderComprobanteContenido(envio, undefined, true);
+          secComprobante.hidden = false;
+          enlazarBotonesComprobante(secComprobante);
+          secComprobante.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        return;
+      }
 
       const inputNota = contenedor.querySelector<HTMLInputElement>(
         `input[data-nota-id="${CSS.escape(id)}"]`
