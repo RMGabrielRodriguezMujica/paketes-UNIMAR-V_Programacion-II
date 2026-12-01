@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
@@ -13,20 +13,14 @@
         <h1>Envíos Oriente</h1>
       </div>
       <nav class="tabs" aria-label="Navegación principal">
-        <button type="button" class="tab activa">Cotizar y Enviar</button>
-        <button type="button" class="tab">Rastreo</button>
-        <button type="button" class="tab">Reportes</button>
+        <button type="button" data-vista="cotizar" class="tab activa">Cotizar y Enviar</button>
+        <button type="button" data-vista="rastreo" class="tab">Rastreo</button>
+        <button type="button" data-vista="reportes" class="tab">Reportes</button>
       </nav>
     </header>
 
-    <main id="app" class="contenedor">
-      <section class="tarjeta hero">
-        <h2>Logística rápida entre la isla y tierra firme</h2>
-        <p>
-          Base HTML y CSS lista con identidad del oriente insular. Aquí se integrarán
-          luego los formularios, el rastreo y los reportes del sistema.
-        </p>
-      </section>
-    </main>
+    <main id="app" class="contenedor"></main>
+
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
