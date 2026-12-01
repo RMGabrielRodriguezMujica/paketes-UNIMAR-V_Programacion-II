@@ -3,6 +3,8 @@
   --caribe-oscuro: #0369a1;
   --coral: #ea580c;
   --coral-oscuro: #c2410c;
+  --peligro: #b91c1c;
+  --peligro-oscuro: #991b1b;
   --arena: #fdfbf7;
   --arena-borde: #e5dec9;
   --tarjeta: #ffffff;
@@ -86,7 +88,7 @@ body {
 }
 
 .contenedor {
-  max-width: 980px;
+  max-width: 1120px;
   margin: 2rem auto;
   padding: 0 1rem;
 }
@@ -100,6 +102,13 @@ body {
   margin-bottom: 1.5rem;
 }
 
+.cabecera-seccion {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
 .tarjeta h2 {
   color: var(--caribe-oscuro);
   font-size: 1.35rem;
@@ -110,6 +119,12 @@ body {
   color: var(--texto-suave);
   font-size: 0.92rem;
   margin-bottom: 1rem;
+}
+
+.contador-resultados {
+  margin-top: 1rem;
+  font-size: 0.88rem;
+  color: var(--texto-suave);
 }
 
 .grid-form {
@@ -144,11 +159,23 @@ select {
   color: var(--texto);
 }
 
+input:focus,
+select:focus,
+button:focus-visible {
+  outline: 2px solid var(--caribe);
+  outline-offset: 2px;
+}
+
 .acciones {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
   margin-top: 1rem;
+}
+
+.acciones-alineadas {
+  align-items: flex-end;
+  margin-top: 0;
 }
 
 .btn {
@@ -174,6 +201,14 @@ select {
   background: var(--coral-oscuro);
 }
 
+.btn-peligro {
+  background: var(--peligro);
+}
+
+.btn-peligro:hover {
+  background: var(--peligro-oscuro);
+}
+
 .btn-sm {
   padding: 0.35rem 0.65rem;
   font-size: 0.8rem;
@@ -191,6 +226,40 @@ select {
 .alerta.error {
   background: var(--error-bg);
   color: var(--error-txt);
+}
+
+.codigo-destacado {
+  font-size: 1.05rem;
+  letter-spacing: 0.03em;
+}
+
+.desglose-lista {
+  list-style: none;
+  margin-top: 0.6rem;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.desglose-lista li {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px dashed rgba(22, 101, 52, 0.2);
+  padding-bottom: 0.2rem;
+}
+
+.desglose-lista li.desglose-total {
+  border-bottom: none;
+  padding-top: 0.35rem;
+  font-size: 1rem;
+}
+
+.timeline-titulo {
+  margin-top: 0.65rem;
+}
+
+.timeline-lista {
+  margin-top: 0.5rem;
+  padding-left: 1.2rem;
 }
 
 .kpis {
@@ -229,7 +298,52 @@ td {
   padding: 0.7rem 0.6rem;
   border-bottom: 1px solid var(--arena-borde);
   text-align: left;
+  vertical-align: top;
   font-size: 0.88rem;
+}
+
+.acciones-operador {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 220px;
+}
+
+.input-nota {
+  padding: 0.35rem 0.55rem;
+  font-size: 0.82rem;
+}
+
+.botones-fila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.acciones-zona {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.estado-final-txt {
+  color: var(--texto-suave);
+}
+
+.historial-inline {
+  margin-top: 0.35rem;
+  font-size: 0.82rem;
+  color: var(--texto-suave);
+}
+
+.historial-inline summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--caribe-oscuro);
+}
+
+.historial-inline ul {
+  margin-top: 0.3rem;
+  padding-left: 1rem;
 }
 
 .badge {

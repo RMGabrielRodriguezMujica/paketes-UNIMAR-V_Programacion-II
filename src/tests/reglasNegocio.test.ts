@@ -12,6 +12,8 @@ import {
 import {
   construirRastreoPublico,
   estaEnvioRetrasado,
+  filtrarEnviosOperador,
+  generarReporteEnvios,
 } from '../domain/reportesYReglas';
 import {
   generarCodigoRastreo,
@@ -32,7 +34,7 @@ function crearEnvioBase(overrides: Partial<Envio> = {}): Envio {
     codigoRastreo: 'ORI-12345678-0',
     remitente: 'Carlos Pérez',
     destinatario: 'María González',
-    oficinaOrigen: 'Oficina Central',
+    oficinaOrigen: 'Porlamar',
     zonaDestino: 'Oriente',
     servicio: 'estandar',
     incluirSeguro: false,
@@ -64,13 +66,13 @@ describe('Reglas del negocio - Envíos Oriente', () => {
     const desglose = cotizarEnvio({
       zona: ZONA_ORIENTE,
       pesoRealKg: 1,
-      dimensiones: { largo: 60, ancho: 50, alto: 40 }, // 24 kg cobrados
+      dimensiones: { largo: 60, ancho: 50, alto: 40 },
       valorDeclarado: 200,
       servicio: 'expres',
       incluirSeguro: true,
     });
     // Base 10 + (24 * 2.5 = 60) = 70
-    // Exprés 40% de 70 = 28 -> subtotal 98
+    // Exprés 40% de 70 = 28 -> subtotal con recargo 98
     // Seguro 2% de 200 = 4 -> total 102
     expect(desglose.pesoCobradoKg).toBe(24);
     expect(desglose.subtotalBase).toBe(70);
@@ -82,6 +84,7 @@ describe('Reglas del negocio - Envíos Oriente', () => {
   it('3. Rechaza dimensiones o pesos no positivos', () => {
     expect(() => calcularPesoVolumetricoKg(0, 20, 20)).toThrow();
     expect(() => calcularPesoCobradoKg(0, 5)).toThrow();
+    expect(() => calcularPesoVolumetricoKg(Number.POSITIVE_INFINITY, 10, 10)).toThrow();
   });
 
   it('4. Genera códigos de rastreo válidos y detecta dígito verificador alterado', () => {
@@ -160,5 +163,92 @@ describe('Reglas del negocio - Envíos Oriente', () => {
     expect(publico.remitentePublico).not.toBe('Carlos Pérez');
     expect(publico.destinatarioPublico).not.toBe('María González');
     expect(publico.estaRetrasado).toBe(true);
+  });
+
+  it('11. Genera reporte del período excluyendo cancelados en ingresos y calculando promedio de entrega', () => {
+    const envios: Envio[] = [
+      crearEnvioBase({
+        id: 'r1',
+        estadoActual: 'Entregado',
+        totalTarifa: 30,
+        creadoEnIso: '2026-11-01T10:00:00.000Z',
+        entregadoEnIso: '2026-11-02T10:00:00.000Z',
+      }),
+      crearEnvioBase({
+        id: 'r2',
+        estadoActual: 'Cancelado',
+        totalTarifa: 50,
+        creadoEnIso: '2026-11-02T10:00:00.000Z',
+      }),
+      crearEnvioBase({
+        id: 'r3',
+        servicio: 'expres',
+        estadoActual: 'En tránsito',
+        totalTarifa: 20,
+        creadoEnIso: '2026-11-01T08:00:00.000Z',
+      }),
+    ];
+
+    const reporte = generarReporteEnvios(
+      envios,
+      '2026-11-01T00:00:00.000Z',
+      '2026-11-05T23:59:59.000Z',
+      '2026-11-04T10:00:00.000Z'
+    );
+
+    expect(reporte.totalEnvios).toBe(3);
+    expect(reporte.ingresosPeriodo).toBe(50);
+    expect(reporte.tiempoPromedioEntregaHoras).toBe(24);
+    expect(reporte.enviosRetrasados).toBe(1);
+    expect(reporte.porEstado.Entregado).toBe(1);
+    expect(reporte.porEstado.Cancelado).toBe(1);
+  });
+
+  it('12. Filtra envíos del operador por búsqueda, estado, oficina y rango de fechas', () => {
+    const envios: Envio[] = [
+      crearEnvioBase({
+        id: 'f1',
+        codigoRastreo: 'POR-24931749-9',
+        oficinaOrigen: 'Porlamar',
+        estadoActual: 'Registrado',
+        creadoEnIso: '2026-11-01T12:00:00.000Z',
+      }),
+      crearEnvioBase({
+        id: 'f2',
+        codigoRastreo: 'PAM-74051928-4',
+        remitente: 'Sofía Méndez',
+        oficinaOrigen: 'Pampatar',
+        estadoActual: 'En reparto',
+        creadoEnIso: '2026-11-05T12:00:00.000Z',
+      }),
+    ];
+
+    expect(
+      filtrarEnviosOperador(envios, {
+        busqueda: 'sofía',
+        estado: 'En reparto',
+        oficina: 'Pampatar',
+        fechaDesde: '2026-11-04',
+        fechaHasta: '2026-11-06',
+      })
+    ).toHaveLength(1);
+
+    expect(
+      filtrarEnviosOperador(envios, {
+        oficina: 'Juan Griego',
+      })
+    ).toHaveLength(0);
+  });
+
+  it('13. Valida códigos semilla y rechaza códigos mal formados', () => {
+    expect(validarCodigoRastreo(' por-24931749-9 ')).toBe(true);
+    expect(validarCodigoRastreo('POR-57190391-5')).toBe(true);
+    expect(validarCodigoRastreo('JUA-38410256-7')).toBe(true);
+    expect(validarCodigoRastreo('POR-61924830-3')).toBe(true);
+    expect(validarCodigoRastreo('PAM-74051928-4')).toBe(true);
+    expect(validarCodigoRastreo('PAM-10293847-6')).toBe(true);
+    expect(validarCodigoRastreo('JUA-82736451-2')).toBe(true);
+    expect(validarCodigoRastreo('POR-2493174')).toBe(false);
+    expect(validarCodigoRastreo('POR')).toBe(false);
   });
 });

@@ -68,6 +68,14 @@ export interface Envio {
   historial: ReadonlyArray<RegistroHistorial>;
 }
 
+export interface FiltrosOperador {
+  busqueda?: string;
+  estado?: EstadoEnvio | 'todos';
+  oficina?: string;
+  fechaDesde?: string;
+  fechaHasta?: string;
+}
+
 export interface ResumenReporteEnvios {
   totalEnvios: number;
   porEstado: Record<EstadoEnvio, number>;

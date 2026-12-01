@@ -1,6 +1,7 @@
 ﻿import {
   Envio,
   EstadoEnvio,
+  FiltrosOperador,
   RastreoPublicoResumen,
   ResumenReporteEnvios,
   TipoServicio,
@@ -19,6 +20,9 @@ export function obtenerPlazoDiasServicio(servicio: TipoServicio): number {
   return PLAZO_DIAS_POR_SERVICIO[servicio];
 }
 
+/**
+ * Determina si un envío activo ha superado el plazo de su tipo de servicio.
+ */
 export function estaEnvioRetrasado(
   envio: Envio,
   fechaReferenciaIso: string
@@ -35,6 +39,9 @@ export function estaEnvioRetrasado(
   return diasTranscurridos > obtenerPlazoDiasServicio(envio.servicio);
 }
 
+/**
+ * Oculta el nombre completo mostrando únicamente la inicial del primer nombre.
+ */
 export function enmascararNombrePublico(nombreCompleto: string): string {
   const partes = nombreCompleto.trim().split(/\s+/).filter(Boolean);
   if (partes.length === 0) {
@@ -44,6 +51,9 @@ export function enmascararNombrePublico(nombreCompleto: string): string {
   return `${inicial}***`;
 }
 
+/**
+ * Construye la vista pública del rastreo sin exponer datos personales completos.
+ */
 export function construirRastreoPublico(
   envio: Envio,
   fechaReferenciaIso: string
@@ -61,6 +71,64 @@ export function construirRastreoPublico(
   };
 }
 
+/**
+ * Filtra la lista de envíos para el panel del operador por búsqueda, estado, oficina y rango de fechas.
+ */
+export function filtrarEnviosOperador(
+  envios: ReadonlyArray<Envio>,
+  filtros: FiltrosOperador
+): Envio[] {
+  const texto = (filtros.busqueda ?? '').trim().toLowerCase();
+  const desdeMs = filtros.fechaDesde
+    ? Date.parse(`${filtros.fechaDesde}T00:00:00`)
+    : Number.NaN;
+  const hastaMs = filtros.fechaHasta
+    ? Date.parse(`${filtros.fechaHasta}T23:59:59.999`)
+    : Number.NaN;
+
+  return envios.filter((envio) => {
+    if (texto) {
+      const coincideTexto =
+        envio.codigoRastreo.toLowerCase().includes(texto) ||
+        envio.remitente.toLowerCase().includes(texto) ||
+        envio.destinatario.toLowerCase().includes(texto) ||
+        envio.zonaDestino.toLowerCase().includes(texto);
+      if (!coincideTexto) {
+        return false;
+      }
+    }
+
+    if (
+      filtros.estado &&
+      filtros.estado !== 'todos' &&
+      envio.estadoActual !== filtros.estado
+    ) {
+      return false;
+    }
+
+    if (
+      filtros.oficina &&
+      filtros.oficina !== 'todas' &&
+      envio.oficinaOrigen !== filtros.oficina
+    ) {
+      return false;
+    }
+
+    const creadoMs = Date.parse(envio.creadoEnIso);
+    if (!Number.isNaN(desdeMs) && (Number.isNaN(creadoMs) || creadoMs < desdeMs)) {
+      return false;
+    }
+    if (!Number.isNaN(hastaMs) && (Number.isNaN(creadoMs) || creadoMs > hastaMs)) {
+      return false;
+    }
+
+    return true;
+  });
+}
+
+/**
+ * Genera el reporte operativo del período indicado.
+ */
 export function generarReporteEnvios(
   envios: ReadonlyArray<Envio>,
   fechaInicioIso: string,
@@ -107,7 +175,11 @@ export function generarReporteEnvios(
     if (envio.estadoActual === 'Entregado' && envio.entregadoEnIso) {
       const creadoMs = Date.parse(envio.creadoEnIso);
       const entregadoMs = Date.parse(envio.entregadoEnIso);
-      if (!Number.isNaN(creadoMs) && !Number.isNaN(entregadoMs) && entregadoMs >= creadoMs) {
+      if (
+        !Number.isNaN(creadoMs) &&
+        !Number.isNaN(entregadoMs) &&
+        entregadoMs >= creadoMs
+      ) {
         sumaHorasEntrega += (entregadoMs - creadoMs) / MS_POR_HORA;
         cantidadEntregadosConTiempo += 1;
       }
