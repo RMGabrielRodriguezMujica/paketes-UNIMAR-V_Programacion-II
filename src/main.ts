@@ -1,6 +1,7 @@
-﻿import './styles/main.css';
+﻿// @ts-expect-error CSS imports are handled by the bundler.
+import './styles/main.css';
 import { EnviosStore } from './store/enviosStore';
-import { NombreVista, renderizarVista } from './ui/vistas';
+import { NombreVista, renderizarVista } from './UI/vistas';
 
 const app = document.querySelector<HTMLElement>('#app');
 const tabs = document.querySelectorAll<HTMLButtonElement>('.tab');
